@@ -1,7 +1,8 @@
 // Server statis kecil untuk pengembangan lokal (Node 22, stdlib saja).
-// Menjalankan: `node serve.ts` lalu buka http://localhost:8080
+// Cara pakai: `node serve.ts` lalu buka http://localhost:8080
 // (atau `node serve.ts --port 9000` untuk port lain).
-// Hanya melayani file di bawah app/ dan menolak path yang keluar dari situ.
+// Server ini hanya melayani file di bawah app/ dan menolak path yang
+// keluar dari situ.
 
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -10,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const appRoot = resolve(fileURLToPath(new URL('./app', import.meta.url)));
 
-const TYPES = {
+const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
@@ -61,7 +62,7 @@ createServer((req, res) => {
     return;
   }
   res.writeHead(200, {
-    'content-type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
+    'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
     'content-length': size,
     'cache-control': 'no-store',
   });

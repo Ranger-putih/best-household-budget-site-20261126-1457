@@ -1,10 +1,10 @@
-// BudgetKu — aplikasi: state, routing hash, dan semua kontrol.
+// BudgetKu v3 — aplikasi: state, routing hash, dan semua kontrol.
 // Satu tugas: menghubungkan tampilan (views.js) dengan data (data.js).
 // State disimpan di localStorage peramban; tidak ada yang dikirim keluar.
 
 import { INCOME_ROWS, EXPENSE_ROWS, GOALS, HISTORY, CATEGORIES } from './data.js';
 import { budgetSummary, split503020, pct } from './format.js';
-import { drawDonut, drawCompareBars } from './charts.js';
+import { drawDonut, drawMonthlyBars, drawCompareBars } from './charts.js';
 import { dashboardView, calculatorView, guideView, savingsView, historyView, tipsView } from './views.js';
 
 const STORE_KEY = 'budgetku-state-v1';
@@ -71,6 +71,8 @@ function route() {
 }
 
 function drawDashboard() {
+  const monthly = document.getElementById('monthly');
+  if (monthly) drawMonthlyBars(monthly, state.history);
   const donut = document.getElementById('donut');
   if (donut) {
     const byCat = {};

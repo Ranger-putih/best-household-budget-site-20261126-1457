@@ -1,10 +1,9 @@
-// BudgetKu — program penyerahan entry (Node 22, stdlib saja).
-//
-// Menyalin situs statis di app/ dan screenshot di screenshots/ dari repo
-// ini ke direktori output, lalu menulis dossier.json memakai library
-// make.fun yang divendor di vendor/makefun-frontend.ts. File vendor itu
-// dibiarkan apa adanya — scorer membandingkan dossier dengan salinannya
-// sendiri, jadi dossier harus dibuat dari library yang sama.
+// BudgetKu v3 — penyerahan entry (Node 22, stdlib saja). Program ini
+// menyalin app/ dan screenshots/ dari repo ke direktori output, lalu
+// menulis dossier.json lewat library make.fun yang divendor di
+// vendor/makefun-frontend.ts. File vendor dibiarkan apa adanya: scorer
+// membangun ulang dossier dari salinannya sendiri dan membandingkan
+// keduanya byte per byte, jadi dossier harus lahir dari library yang sama.
 //
 // Di luar container grader, MAKEFUN_OUTPUT_DIR menggantikan /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
@@ -15,11 +14,11 @@ import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-frontend.ts';
 
 const repoRoot = fileURLToPath(new URL('.', import.meta.url));
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-// Batas yang sama dengan yang dipakai gate scorer: teks dossier maksimal
-// 160 KiB, maksimal 4 screenshot @ 256 KiB, app/ maksimal 993 entri / 16 MiB.
-const DOSSIER_LIMITS = {
+// Batas yang sama dengan gate scorer: teks dossier maksimal 160 KiB,
+// maksimal 4 screenshot @ 256 KiB, app/ maksimal 993 entri / 16 MiB.
+const LIMITS = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   app_max_files: 993,
@@ -27,16 +26,13 @@ const DOSSIER_LIMITS = {
 };
 
 function handIn() {
-  mkdirSync(outputDir, { recursive: true });
-  cpSync(join(repoRoot, 'app'), join(outputDir, 'app'), { recursive: true });
-  const shots = join(repoRoot, 'screenshots');
-  if (existsSync(shots)) {
-    cpSync(shots, join(outputDir, 'screenshots'), { recursive: true });
+  mkdirSync(outDir, { recursive: true });
+  cpSync(join(repoRoot, 'app'), join(outDir, 'app'), { recursive: true });
+  const shotsDir = join(repoRoot, 'screenshots');
+  if (existsSync(shotsDir)) {
+    cpSync(shotsDir, join(outDir, 'screenshots'), { recursive: true });
   }
-  writeFileSync(
-    join(outputDir, 'dossier.json'),
-    buildDossier(outputDir, DOSSIER_LIMITS),
-  );
+  writeFileSync(join(outDir, 'dossier.json'), buildDossier(outDir, LIMITS));
 }
 
 handIn();

@@ -1,7 +1,7 @@
-// BudgetKu — tampilan tiap halaman. Satu tugas: mengubah state anggaran
-// menjadi HTML. Semua angka dihitung dari data.js lewat format.js —
-// tidak ada angka anggaran yang di-hardcode di file ini, kecuali
-// contoh rupiah di bullet Riwayat yang mengikuti angka HISTORY.
+// BudgetKu v3 — tampilan tiap halaman. Satu tugas: mengubah state
+// anggaran menjadi HTML. Semua angka dihitung dari data.js lewat
+// format.js — tidak ada angka anggaran yang di-hardcode di file ini,
+// kecuali contoh rupiah di bullet Riwayat yang mengikuti angka HISTORY.
 
 import { rupiah, rupiahShort, sum, totalsByCategory, budgetSummary, split503020, pct, monthsToGoal } from './format.js';
 import { HOUSEHOLD, CATEGORIES, RULE_503020, TIPS } from './data.js';
@@ -26,7 +26,6 @@ const categoryRows = (expenses) => {
       <span class="cat-name">${cat.label}</span>
       <span class="cat-bar"><span style="width:${share.toFixed(1)}%;background:${cat.color}"></span></span>
       <span class="cat-amount">${rupiah(value)}</span>
-      <span class="cat-share">${share.toFixed(1)}%</span>
     </li>`;
   }).join('');
 };
@@ -45,30 +44,28 @@ const quickVerdict = (s, split) => {
   return verdicts.join('. ') + '.';
 };
 
-// ---- Dashboard: contoh rumah tangga + total + grafik + pelacak tabungan ----
+// ---- Dashboard v3: padat satu layar, chart-first ----
+// Kepala ringkas (judul + meta + penilaian dalam 3 baris), lalu 4 kartu
+// stat, lalu dua baris panel: batang bulanan + donat, 50/30/20 + target.
+// Tidak ada paragraf intro panjang — grafik yang bicara.
 export function dashboardView(state) {
   const s = budgetSummary(state.income, state.expenses);
   const split = split503020(state.expenses, CATEGORIES);
   const goalHtml = state.goals.map((goal) => {
     const done = pct(goal.saved, goal.target);
     const months = monthsToGoal(goal);
-    const eta = months === 0 ? 'tercapai!' : months === null ? 'setoran belum diatur' : `±${months} bln lagi`;
+    const eta = months === 0 ? 'tercapai!' : months === null ? 'setoran belum diatur' : `sekitar ${months} bln lagi`;
     return `<li class="goal-mini">
       <span>${esc(goal.label)}</span>
       <span class="goal-bar"><span style="width:${done.toFixed(1)}%"></span></span>
-      <span>${done.toFixed(0)}% · ${rupiahShort(goal.saved)} dari ${rupiahShort(goal.target)} · ${eta}</span>
+      <span>${done.toFixed(1)}% · ${rupiahShort(goal.saved)} dari ${rupiahShort(goal.target)} · ${eta}</span>
     </li>`;
   }).join('');
+  const mostWasteful = state.history.reduce((a, b) => (b.spent > a.spent ? b : a));
+  const bestSaved = state.history.reduce((a, b) => (b.saved > a.saved ? b : a));
   return `
-  <section class="hero">
-    <p class="eyebrow">Perencana anggaran rumah tangga · November 2026</p>
-    <h1>BudgetKu — kalkulator anggaran, panduan 50/30/20 &amp; pelacak tabungan</h1>
-    <p class="lede">Satu alat untuk merencanakan uang keluarga: hitung pemasukan dan pengeluaran,
-      bandingkan dengan aturan 50/30/20, dan lacak target tabungan sampai tercapai.
-      Contoh di bawah ini sudah terisi angka realistis — ubah sesukamu di
-      <a href="#/kalkulator">Kalkulator</a>.</p>
-    <p class="household"><strong>${esc(HOUSEHOLD.name)}</strong> · ${esc(HOUSEHOLD.city)}
-      · ${esc(HOUSEHOLD.members)} · ${esc(HOUSEHOLD.month)}</p>
+  <section class="dash-head">
+    <h1>Dashboard — ${esc(HOUSEHOLD.name)}, ${esc(HOUSEHOLD.city)}</h1>
     <p class="verdict" role="status"><strong>Penilaian cepat:</strong> ${quickVerdict(s, split)}</p>
   </section>
   <section class="stats" aria-label="Ringkasan anggaran">
@@ -79,28 +76,33 @@ export function dashboardView(state) {
   </section>
   <section class="panel-grid">
     <article class="panel">
-      <h2>Ke mana uang pergi</h2>
-      <canvas id="donut" width="260" height="260" role="img" aria-label="Diagram donat pembagian pengeluaran per kategori"></canvas>
-      <ul class="cat-list">${categoryRows(state.expenses)}</ul>
+      <h2>Pengeluaran per bulan</h2>
+      <canvas id="monthly" width="500" height="185" role="img" aria-label="Grafik batang pengeluaran dan tabungan lima bulan terakhir"></canvas>
+      <p class="legend"><span class="sw" style="background:#ea7a28"></span> Pengeluaran
+        <span class="sw" style="background:#16a34a"></span> Tabungan</p>
+      <p class="panel-note">${mostWasteful.month} paling boros (${rupiah(mostWasteful.spent)});
+        ${bestSaved.month} tabungan tertinggi (${rupiah(bestSaved.saved)}).
+        <a href="#/riwayat">Riwayat →</a></p>
     </article>
     <article class="panel">
+      <h2>Ke mana uang pergi</h2>
+      <div class="donut-side">
+        <canvas id="donut" width="210" height="210" role="img" aria-label="Diagram donat pembagian pengeluaran per kategori"></canvas>
+        <ul class="cat-list compact">${categoryRows(state.expenses)}</ul>
+      </div>
+    </article>
+  </section>
+  <section class="panel-grid">
+    <article class="panel">
       <h2>Aturan 50/30/20 — keluarga ini</h2>
-      <p>Kebutuhan <strong>${pct(split.needs, s.totalIncome).toFixed(1)}%</strong> (target 50%) ·
-        Keinginan <strong>${pct(split.wants, s.totalIncome).toFixed(1)}%</strong> (target 30%) ·
-        Tabungan <strong>${pct(split.savings, s.totalIncome).toFixed(1)}%</strong> (target 20%).
-        Kebutuhan keluarga ini di atas target karena sewa rumah — cara menurunkannya ada di
-        <a href="#/panduan">Panduan</a>.</p>
-      <canvas id="compare" width="520" height="180" role="img" aria-label="Grafik batang perbandingan aktual dengan target 50/30/20"></canvas>
-      <h2>Pelacak tabungan</h2>
+      <canvas id="compare" width="500" height="180" role="img" aria-label="Grafik batang perbandingan aktual dengan target 50/30/20"></canvas>
+      <p class="panel-note">Kebutuhan di atas target karena sewa rumah — solusinya di <a href="#/panduan">Panduan</a>.</p>
+    </article>
+    <article class="panel">
+      <h2>Target tabungan</h2>
       <ul class="goal-list">${goalHtml}</ul>
       <p><a class="btn" href="#/tabungan">Buka pelacak tabungan →</a></p>
     </article>
-  </section>
-  <section class="panel">
-    <h2>Riwayat 5 bulan terakhir</h2>
-    <p>Tabungan keluarga ini stabil di ${rupiah(1_290_000)}–${rupiah(1_800_000)} per bulan.
-      Bulan terbaik: September 2026 (${rupiah(1_800_000)}) berkat pemasukan tambahan.
-      <a href="#/riwayat">Lihat riwayat lengkap →</a></p>
   </section>`;
 }
 
@@ -214,6 +216,7 @@ export function guideView(state) {
 
 // ---- Pelacak tabungan ----
 export function savingsView(state) {
+  const s = budgetSummary(state.income, state.expenses);
   const cards = state.goals.map((goal) => {
     const done = pct(goal.saved, goal.target);
     const months = monthsToGoal(goal);
@@ -237,7 +240,7 @@ export function savingsView(state) {
       <label>Setoran tambahan (Rp)<input name="amount" type="number" min="1000" step="1000" required placeholder="500000"></label>
       <button class="btn" type="submit">+ Tambah setoran</button>
     </form>
-    <p>Aturan praktis: dana darurat dulu (3–6x pengeluaran bulanan = ${rupiah(6_500_000 * 3)}–${rupiah(6_500_000 * 6)}
+    <p>Aturan praktis: dana darurat dulu (3–6x pengeluaran bulanan = ${rupiah(s.spent * 3)}–${rupiah(s.spent * 6)}
       untuk keluarga ini), baru target lain.</p>
   </section>`;
 }
@@ -253,7 +256,7 @@ export function historyView(state) {
   }).join('');
   const avgSaved = state.history.reduce((t, h) => t + h.saved, 0) / state.history.length;
   // Angka bullet dihitung dari HISTORY, bukan ditulis tangan — supaya
-  // bullet tidak bisa lagi menyimpang dari data (pelajaran dari FAIL-2).
+  // bullet tidak bisa lagi menyimpang dari data (pelajaran dari v2).
   const sep = state.history.find((h) => h.month === 'Sep 2026');
   const aug = state.history.find((h) => h.month === 'Agu 2026');
   const mostWasteful = state.history.reduce((a, b) => (b.spent > a.spent ? b : a));

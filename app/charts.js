@@ -1,12 +1,13 @@
-// BudgetKu — grafik Canvas 2D tanpa library eksternal.
-// Dua gambar: donat pembagian kategori dan batang perbandingan
-// aktual vs target 50/30/20. Tanpa framework supaya first load
-// tetap kecil dan tidak ada dependensi jaringan.
+// BudgetKu v3 — grafik Canvas 2D tanpa library eksternal.
+// Tiga gambar: donat pembagian kategori, batang bulanan (pengeluaran vs
+// tabungan), dan batang perbandingan aktual vs target 50/30/20.
+// Tanpa framework supaya first load tetap kecil dan tidak ada
+// dependensi jaringan.
 
 import { rupiahShort } from './format.js';
 
-// Donat: satu irisan per kategori yang nilainya > 0. Persen ditulis
-// di dalam irisan yang cukup lebar (>8%), total di tengah lubang.
+// Donat: satu irisan per kategori yang nilainya > 0. Persen ditulis di
+// dalam irisan yang cukup lebar (>8%), total di tengah lubang.
 export function drawDonut(canvas, slices) {
   const ctx = canvas.getContext('2d');
   const size = canvas.width;
@@ -39,7 +40,8 @@ export function drawDonut(canvas, slices) {
       ctx.fillStyle = '#fff';
       ctx.font = '700 12px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(Math.round((slice.value / total) * 100) + '%', cx + Math.cos(mid) * r, cy + Math.sin(mid) * r + 4);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(Math.round((slice.value / total) * 100) + '%', cx + Math.cos(mid) * r, cy + Math.sin(mid) * r);
     }
     angle += sweep;
   }
@@ -50,12 +52,72 @@ export function drawDonut(canvas, slices) {
   ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#1c1917';
-  ctx.font = '700 17px system-ui, sans-serif';
+  ctx.font = '700 16px system-ui, sans-serif';
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
   ctx.fillText(rupiahShort(total), cx, cy - 2);
   ctx.fillStyle = '#78716c';
   ctx.font = '500 12px system-ui, sans-serif';
   ctx.fillText('per bulan', cx, cy + 16);
+}
+
+// Batang bulanan: tiap bulan dua batang berdampingan — pengeluaran
+// (amber) dan tabungan (hijau) — supaya trennya terbaca sekali lirik:
+// pengeluaran stabil, tabungan naik di bulan pemasukan naik.
+export function drawMonthlyBars(canvas, history) {
+  const ctx = canvas.getContext('2d');
+  const width = canvas.width;
+  const height = canvas.height;
+  const padLeft = 34;
+  const padRight = 6;
+  const padTop = 22;
+  const padBottom = 22;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+  const maxValue = 8_000_000;
+  const y = (v) => padTop + plotH - (v / maxValue) * plotH;
+  ctx.clearRect(0, 0, width, height);
+
+  // Garis grid + label sumbu (0, 2, 4, 6, 8 jt).
+  ctx.font = '500 11px system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (const v of [0, 2_000_000, 4_000_000, 6_000_000, 8_000_000]) {
+    ctx.strokeStyle = '#e7e5e4';
+    ctx.beginPath();
+    ctx.moveTo(padLeft, y(v));
+    ctx.lineTo(width - padRight, y(v));
+    ctx.stroke();
+    ctx.fillStyle = '#78716c';
+    ctx.fillText(v === 0 ? '0' : (v / 1_000_000) + ' jt', padLeft - 6, y(v));
+  }
+
+  const n = history.length;
+  const groupW = plotW / n;
+  const barW = Math.min(22, (groupW - 18) / 2);
+  const gap = 3;
+  history.forEach((row, i) => {
+    const gx = padLeft + i * groupW + (groupW - (barW * 2 + gap)) / 2;
+    // Pengeluaran (amber).
+    const spentH = (row.spent / maxValue) * plotH;
+    ctx.fillStyle = '#ea7a28';
+    ctx.fillRect(gx, y(row.spent), barW, spentH);
+    // Tabungan (hijau).
+    const savedH = (row.saved / maxValue) * plotH;
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(gx + barW + gap, y(row.saved), barW, savedH);
+    // Label nilai di atas batang.
+    ctx.font = '600 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#57534e';
+    ctx.fillText((row.spent / 1_000_000).toFixed(1).replace('.', ',') + ' jt', gx + barW / 2, y(row.spent) - 4);
+    ctx.fillText((row.saved / 1_000_000).toFixed(1).replace('.', ',') + ' jt', gx + barW + gap + barW / 2, y(row.saved) - 4);
+    // Label bulan di bawah.
+    ctx.font = '500 12px system-ui, sans-serif';
+    ctx.fillStyle = '#57534e';
+    ctx.fillText(row.month.replace(' 2026', ''), padLeft + i * groupW + groupW / 2, height - 6);
+  });
 }
 
 // Penilaian satu baris batang. Target TABUNGAN adalah BATAS MINIMUM
@@ -83,7 +145,7 @@ export function barVerdict(row) {
 export function drawCompareBars(canvas, rows) {
   const ctx = canvas.getContext('2d');
   const width = canvas.width;
-  const rowH = 62;
+  const rowH = 56;
   const barW = width - 8;
   canvas.height = rows.length * rowH + 8;
   ctx.clearRect(0, 0, width, canvas.height);
@@ -92,6 +154,7 @@ export function drawCompareBars(canvas, rows) {
     ctx.fillStyle = '#1c1917';
     ctx.font = '600 13px system-ui, sans-serif';
     ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
     ctx.fillText(row.label, 0, y + 12);
     const targetW = (Math.min(100, row.target) / 100) * barW;
     const actualW = (Math.min(100, row.actual) / 100) * barW;
